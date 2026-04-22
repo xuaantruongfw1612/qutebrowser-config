@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -e
+
+URL="$QUTE_URL"
+
+if [ -z "$URL" ]; then
+    echo "message-error 'No URL found'" >> "$QUTE_FIFO"
+    exit 1
+fi
+
+# Tracking params to strip
+TRACKING_PARAMS="utm_source utm_medium utm_campaign utm_term utm_content utm_id \
+    fbclid gclid gclsrc dclid msclkid twclid igshid mc_eid \
+    _ga _gl ref_src ref_url si"
+
+# Parse and clean the URL using Python
+CLEAN=$(python3 - "$URL" <<'EOF'
+import sys
+from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
+
+url = sys.argv[1]
+parsed = urlparse(url)
+params = parse_qs(parsed.query, keep_blank_values=True)
+
+tracking = {
+    "utm_source","utm_medium","utm_campaign","utm_term","utm_content","utm_id",
+    "fbclid","gclid","gclsrc","dclid","msclkid","twclid","igshid","mc_eid",
+    "_ga","_gl","ref_src","ref_url","si"
+}
+
+cleaned = {k: v for k, v in params.items() if k not in tracking}
+new_query = urlencode(cleaned, doseq=True)
+clean_url = urlunparse(parsed._replace(query=new_query))
+print(clean_url)
+EOF
+)
+
+if [ "$CLEAN" = "$URL" ]; then
+    echo "yank -- $CLEAN" >> "$QUTE_FIFO"
+    notify-send "Yanked" "$CLEAN" -t 3000
+else
+    echo "yank -- $CLEAN" >> "$QUTE_FIFO"
+    notify-send "Yanked (cleaned)" "$CLEAN" -t 4000
+fi

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+set -e
+
+TEXT="$QUTE_SELECTED_TEXT"
+
+if [ -z "$TEXT" ]; then
+    echo "message-error 'Chưa chọn text nào!'" >> "$QUTE_FIFO"
+    exit 1
+fi
+
+ENCODED=$(python3 -c "import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1]))" "$TEXT")
+
+echo "open -t https://google.com/search?q=${ENCODED}" >> "$QUTE_FIFO"

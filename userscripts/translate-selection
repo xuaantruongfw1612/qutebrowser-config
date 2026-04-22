@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -e
+
+TEXT="$QUTE_SELECTED_TEXT"
+
+if [ -z "$TEXT" ]; then
+    notify-send "Qutebrowser" "Chưa chọn text nào!" -u normal
+    echo "message-error 'Chưa chọn text nào!'" >> "$QUTE_FIFO"
+    exit 1
+fi
+
+ENCODED=$(python3 -c "import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1]))" "$TEXT")
+CHAR_LIMIT=200
+
+if [ ${#TEXT} -gt $CHAR_LIMIT ]; then
+    echo "open -t https://translate.google.com/?sl=auto&tl=vi&text=${ENCODED}&op=translate" >> "$QUTE_FIFO"
+else
+    RESULT=$(curl -s "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q=${ENCODED}" \
+        | python3 -c "import sys,json; d=json.load(sys.stdin); print(''.join(x[0] for x in d[0] if x[0]))")
+
+    if [ -z "$RESULT" ]; then
+        notify-send "Dịch thất bại" "Không lấy được kết quả" -u normal
+        echo "message-error 'Translate false!'" >> "$QUTE_FIFO"
+    else
+        notify-send "Dịch" "$RESULT" -t 15000
+    fi
+fi
